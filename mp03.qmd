@@ -1,0 +1,851 @@
+**This is only a basic Mini-Project Template.**
+**Delete this note and customize formatting according to your preferences and**
+**the Mini-Project instructions. Your document must start the `---` below**
+---
+title: "Mini-Project 03 - Where My People At?"
+author: "mariamtibrahim-cpu"
+editor:
+    mode: source
+format:
+    html:
+        code-fold: true
+---
+
+## Introduction
+
+In this mini-project, I aim to explore the Egyptian American population across the United States, with a particular focus on New York City. As an Egyptian living in New York, I was interested in understanding where Egyptian Americans are concentrated throughout the country, which metropolitan areas have the largest Egyptian American populations, how many Egyptian Americans reside in New York City, and which NYC neighborhoods have the highest concentrations. I was also particularly interested in examining how these population patterns relate to housing and commercial development across different neighborhoods. 
+
+To conduct this analysis, I gathered data from the American Community Survey (ACS), NYC PLUTO property data, and neighborhood geographic boundaries. I used RStudio to organize, analyze, and visualize the collected data to identify population patterns and explore their relationship with the city's residential and commercial landscape.
+
+
+```{r, message=FALSE, warning=FALSE}
+# Load required packages
+library(tidyverse)
+library(tidycensus)
+library(sf)
+library(scales)
+
+# Create the folder for MP03 data
+dir.create(
+  "data/mp03",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+```
+
+
+
+## Data Acquisition and Preparation
+
+
+```{r, message=FALSE, warning=FALSE}
+# ==========================================
+# DATA ACQUISITION AND PREPARATION
+# ==========================================
+
+dir.create("data/mp03", recursive = TRUE, showWarnings = FALSE)
+
+
+# 1. Download Census data if missing
+
+if (!file.exists("data/mp03/egyptian_cbsa.rds")) {
+  egyptian_cbsa <- tidycensus::get_acs(
+    geography = "cbsa",
+    variables = c(
+      total_population = "B01003_001",
+      egyptian = "B04006_007"
+    ),
+    year = 2024,
+    survey = "acs5"
+  )
+  saveRDS(egyptian_cbsa, "data/mp03/egyptian_cbsa.rds")
+}
+
+if (!file.exists("data/mp03/nyc_tracts.rds")) {
+  nyc_tracts <- tidycensus::get_acs(
+    geography = "tract",
+    state = "NY",
+    county = c("Bronx", "Kings", "New York", "Queens", "Richmond"),
+    variables = c(
+      total_population = "B01003_001",
+      egyptian = "B04006_007"
+    ),
+    year = 2024,
+    survey = "acs5",
+    geometry = TRUE
+  )
+  saveRDS(nyc_tracts, "data/mp03/nyc_tracts.rds")
+}
+
+
+# 2. Load saved Census datasets
+
+egyptian_cbsa <- readRDS("data/mp03/egyptian_cbsa.rds")
+nyc_tracts <- readRDS("data/mp03/nyc_tracts.rds")
+
+egyptian_us <- readRDS("data/mp03/egyptian_us.rds")
+egyptian_ny_state <- readRDS("data/mp03/egyptian_ny_state.rds")
+egyptian_metro <- readRDS("data/mp03/egyptian_metro.rds")
+egyptian_major_metros <- readRDS("data/mp03/egyptian_major_metros.rds")
+
+la_ancestry_labeled <- readRDS("data/mp03/la_ancestry_labeled.rds")
+la_egyptian_percentage <- readRDS("data/mp03/la_egyptian_percentage.rds")
+
+residential_by_nta <- readRDS("data/mp03/residential_by_nta.rds")
+nta_density <- readRDS("data/mp03/nta_density.rds")
+nta_density_map <- readRDS("data/mp03/nta_density_map.rds")
+floors_by_nta <- readRDS("data/mp03/floors_by_nta.rds")
+floors_by_nta_filtered <- readRDS("data/mp03/floors_by_nta_filtered.rds")
+tract_housing_analysis <- readRDS("data/mp03/tract_housing_analysis.rds")
+commercial_by_tract <- readRDS("data/mp03/commercial_by_tract.rds")
+commercial_population <- readRDS("data/mp03/commercial_population.rds")
+
+
+# 3. Load or download PLUTO property records
+
+pluto_file <- "data/mp03/pluto.csv"
+
+if (!file.exists(pluto_file)) {
+
+  pluto_url <- "https://data.cityofnewyork.us/resource/64uk-42ks.csv"
+
+  pluto_fields <- paste(
+    "bct2020,officearea,unitsres,unitstotal",
+    "numfloors,resarea,latitude,longitude,bbl",
+    sep = ","
+  )
+
+  pluto_pages <- list()
+  last_bbl <- NA_real_
+
+  repeat {
+
+    if (is.na(last_bbl)) {
+      page_url <- paste0(
+        pluto_url,
+        "?$select=", pluto_fields,
+        "&$order=bbl&$limit=10000"
+      )
+    } else {
+      page_url <- paste0(
+        pluto_url,
+        "?$select=", pluto_fields,
+        "&$where=", URLencode(
+          paste0("bbl > ", last_bbl),
+          reserved = TRUE
+        ),
+        "&$order=bbl&$limit=10000"
+      )
+    }
+
+    page <- readr::read_csv(
+      page_url,
+      show_col_types = FALSE
+    )
+
+    if (nrow(page) == 0) break
+
+    pluto_pages[[length(pluto_pages) + 1]] <- page
+
+    next_bbl <- max(page$bbl, na.rm = TRUE)
+
+    if (!is.na(last_bbl) && next_bbl <= last_bbl) {
+      stop("PLUTO pagination did not advance.")
+    }
+
+    last_bbl <- next_bbl
+    Sys.sleep(0.2)
+  }
+
+  pluto <- dplyr::bind_rows(pluto_pages)
+  readr::write_csv(pluto, pluto_file)
+}
+
+pluto <- readr::read_csv(
+  pluto_file,
+  show_col_types = FALSE
+)
+
+
+# 4. Load NYC neighborhood boundaries
+
+nta_folder <- "data/mp03/nynta2020_26d"
+nta_shapefile <- file.path(nta_folder, "nynta2020.shp")
+
+if (file.exists(nta_shapefile)) {
+
+  nyc_nta <- sf::st_read(
+    nta_shapefile,
+    quiet = TRUE
+  )
+
+} else {
+
+  stop(
+    "NYC NTA shapefile is missing. ",
+    "Download the official 2020 NTA shapefile ",
+    "and place it in data/mp03/nynta2020_26d."
+  )
+}
+
+nyc_nta <- nyc_nta |>
+  dplyr::select(
+    NTA2020,
+    NTAName,
+    BoroName,
+    geometry
+  )
+
+
+# 5. Prepare NYC Census tract data
+
+nyc_tract_geometry <- nyc_tracts |>
+  dplyr::distinct(GEOID, .keep_all = TRUE) |>
+  dplyr::select(GEOID, NAME, geometry)
+
+nyc_tract_values <- nyc_tracts |>
+  sf::st_drop_geometry() |>
+  dplyr::select(GEOID, variable, estimate) |>
+  tidyr::pivot_wider(
+    names_from = variable,
+    values_from = estimate
+  )
+
+nyc_tracts_wide <- dplyr::left_join(
+  nyc_tract_geometry,
+  nyc_tract_values,
+  by = "GEOID"
+)
+
+
+# 6. Match Census tracts to NYC neighborhoods
+
+nyc_nta_aligned <- sf::st_transform(
+  nyc_nta,
+  sf::st_crs(nyc_tracts_wide)
+)
+
+nyc_tracts_nta <- sf::st_join(
+  nyc_tracts_wide,
+  nyc_nta_aligned,
+  join = sf::st_intersects,
+  largest = TRUE
+)
+
+
+# 7. Calculate population by neighborhood
+
+nta_population <- nyc_tracts_nta |>
+  dplyr::filter(!is.na(NTAName)) |>
+  sf::st_drop_geometry() |>
+  dplyr::group_by(NTA2020, NTAName, BoroName) |>
+  dplyr::summarise(
+    total_population = sum(total_population, na.rm = TRUE),
+    egyptian = sum(egyptian, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+nyc_nta_population <- nyc_nta |>
+  dplyr::left_join(
+    nta_population,
+    by = c("NTA2020", "NTAName", "BoroName")
+  )
+
+
+# 8. Verify downloaded and prepared datasets
+
+cat(
+  "PLUTO property records:",
+  nrow(pluto), "rows and", ncol(pluto), "columns\n"
+)
+
+cat(
+  "NYC Census data:",
+  nrow(nyc_tracts), "rows and", ncol(nyc_tracts), "columns\n"
+)
+
+cat(
+  "NYC neighborhood boundaries:",
+  nrow(nyc_nta), "neighborhoods\n"
+)
+
+cat(
+  "Prepared Census tracts:",
+  nrow(nyc_tracts_wide), "tracts and",
+  ncol(nyc_tracts_wide), "columns\n"
+)
+
+cat(
+  "Spatially matched Census tracts:",
+  nrow(nyc_tracts_nta), "rows\n"
+)
+
+cat(
+  "Neighborhood population dataset:",
+  nrow(nyc_nta_population), "neighborhoods and",
+  ncol(nyc_nta_population), "columns\n"
+)
+```
+
+## Exploratory Analysis
+
+
+```{r, message=FALSE, warning=FALSE}
+# ============================================================
+# EXPLORATORY ANALYSIS
+# ============================================================
+
+library(tidyverse)
+library(sf)
+library(scales)
+library(knitr)
+
+# ------------------------------------------------------------
+# 1. CONNECT PLUTO PROPERTY DATA TO NYC CENSUS TRACTS
+# ------------------------------------------------------------
+
+# Convert PLUTO's 2020 Census tract identifier into a Census GEOID.
+# Also attach neighborhood names from the spatially matched Census data.
+
+pluto_tract_check <- pluto |>
+  mutate(
+    bbl = as.character(bbl),
+    bct2020_id = sprintf("%07.0f", as.numeric(bct2020)),
+    county_code = case_when(
+      substr(bct2020_id, 1, 1) == "1" ~ "061",
+      substr(bct2020_id, 1, 1) == "2" ~ "005",
+      substr(bct2020_id, 1, 1) == "3" ~ "047",
+      substr(bct2020_id, 1, 1) == "4" ~ "081",
+      substr(bct2020_id, 1, 1) == "5" ~ "085",
+      TRUE ~ NA_character_
+    ),
+    GEOID = paste0("36", county_code, substr(bct2020_id, 2, 7))
+  ) |>
+  left_join(
+    nyc_tracts_nta |>
+      st_drop_geometry() |>
+      distinct(GEOID, NTA2020, NTAName, BoroName),
+    by = "GEOID"
+  )
+
+# Confirm that the neighborhood columns were attached.
+stopifnot(
+  all(c("NTA2020", "NTAName", "BoroName") %in%
+        names(pluto_tract_check))
+)
+
+# Create a tract-level summary of PLUTO property information.
+tract_pluto_summary <- pluto_tract_check |>
+  group_by(GEOID, bct2020_id, NTAName, BoroName) |>
+  summarise(
+    total_office_area = sum(as.numeric(officearea), na.rm = TRUE),
+    total_residential_area = sum(as.numeric(resarea), na.rm = TRUE),
+    total_residential_units = sum(as.numeric(unitsres), na.rm = TRUE),
+    property_records = n(),
+    .groups = "drop"
+  )
+
+# Attach Census population estimates.
+tract_population <- nyc_tracts_nta |>
+  st_drop_geometry() |>
+  distinct(GEOID, total_population)
+
+tract_analysis <- tract_pluto_summary |>
+  left_join(tract_population, by = "GEOID") |>
+  mutate(
+    population_per_1000_sqft = if_else(
+      total_residential_area > 0,
+      total_population / (total_residential_area / 1000),
+      NA_real_
+    ),
+    population_per_unit = if_else(
+      total_residential_units > 0,
+      total_population / total_residential_units,
+      NA_real_
+    )
+  )
+
+# ------------------------------------------------------------
+# 2. CENSUS TRACTS WITH THE MOST OFFICE FLOOR AREA
+# ------------------------------------------------------------
+
+office_by_tract <- tract_analysis |>
+  filter(!is.na(total_office_area)) |>
+  arrange(desc(total_office_area)) |>
+  slice_head(n = 10) |>
+  transmute(
+    `Census tract GEOID` = bct2020_id,
+    Borough = BoroName,
+    `Total office area (sq. ft.)` = comma(round(total_office_area))
+  )
+
+cat("\nNYC Census Tracts with the Most Office Floor Area\n")
+kable(office_by_tract)
+
+# ------------------------------------------------------------
+# 3. NEIGHBORHOODS WITH THE MOST RESIDENTIAL UNITS
+# ------------------------------------------------------------
+
+residential_by_nta <- pluto_tract_check |>
+  filter(!is.na(NTA2020), !is.na(NTAName)) |>
+  group_by(NTA2020, NTAName, BoroName) |>
+  summarise(
+    residential_units = sum(as.numeric(unitsres), na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  arrange(desc(residential_units)) |>
+  slice_head(n = 10) |>
+  mutate(residential_units = comma(residential_units))
+
+cat("\nNYC Neighborhoods with the Most Residential Units\n")
+kable(residential_by_nta)
+
+# ------------------------------------------------------------
+# 4. POPULATION DENSITY PER RESIDENTIAL SPACE AND PER UNIT
+# ------------------------------------------------------------
+
+# Exclude tracts with fewer than 30 residential units.
+# This reduces misleading ratios caused by extremely small denominators.
+
+density_analysis <- tract_analysis |>
+  filter(
+    !is.na(total_population),
+    total_population > 0,
+    total_residential_units >= 30,
+    total_residential_area > 0
+  ) |>
+  mutate(
+    population_per_1000_sqft =
+      total_population / (total_residential_area / 1000),
+    population_per_unit =
+      total_population / total_residential_units
+  )
+
+density_by_space <- density_analysis |>
+  arrange(desc(population_per_1000_sqft)) |>
+  slice_head(n = 10) |>
+  transmute(
+    GEOID,
+    Borough = BoroName,
+    `Total population` = comma(total_population),
+    `Residential area (sq. ft.)` = comma(total_residential_area),
+    `Residential units` = comma(total_residential_units),
+    `People per 1,000 sq. ft.` = round(population_per_1000_sqft, 2)
+  )
+
+cat("\nCensus Tracts with Highest Population per 1,000 Square Feet of Residential Space\n")
+kable(density_by_space)
+
+density_by_unit <- density_analysis |>
+  arrange(desc(population_per_unit)) |>
+  slice_head(n = 10) |>
+  transmute(
+    GEOID,
+    Borough = BoroName,
+    `Total population` = comma(total_population),
+    `Residential units` = comma(total_residential_units),
+    `People per residential unit` = round(population_per_unit, 2)
+  )
+
+cat("\nCensus Tracts with Highest Population per Residential Unit\n")
+kable(density_by_unit)
+
+# ------------------------------------------------------------
+# 5. FIVE METRO AREAS WITH THE HIGHEST EGYPTIAN ANCESTRY SHARE
+# ------------------------------------------------------------
+
+egyptian_metro_wide <- egyptian_cbsa |>
+  select(NAME, variable, estimate) |>
+  pivot_wider(
+    names_from = variable,
+    values_from = estimate
+  ) |>
+  mutate(
+    egyptian_share = 100 * egyptian / total_population
+  )
+
+top_metros_outside_nyc <- egyptian_metro_wide |>
+  filter(
+    !str_detect(NAME, regex("New York", ignore_case = TRUE)),
+    !is.na(egyptian_share),
+    total_population > 0
+  ) |>
+  arrange(desc(egyptian_share)) |>
+  slice_head(n = 5) |>
+  transmute(
+    `Metropolitan area` = NAME,
+    `Total population` = comma(total_population),
+    `Egyptian ancestry estimate` = comma(egyptian),
+    `Egyptian ancestry share (%)` = round(egyptian_share, 3)
+  )
+
+cat("\nFive Metro Areas with the Highest Egyptian Ancestry Share Outside NYC\n")
+kable(top_metros_outside_nyc)
+
+# ------------------------------------------------------------
+# 6. EGYPTIAN ANCESTRY IN LOS ANGELES
+# ------------------------------------------------------------
+
+la_egyptian_table <- la_egyptian_percentage |>
+  transmute(
+    `Los Angeles population` = comma(B04006_001),
+    `Egyptian ancestry estimate` = comma(B04006_007),
+    `Egyptian ancestry share (%)` = round(egyptian_percentage, 3)
+  )
+
+cat("\nEgyptian Ancestry in Los Angeles\n")
+kable(la_egyptian_table)
+
+# ------------------------------------------------------------
+# 7. UNITED STATES AND NEW YORK STATE ESTIMATES
+# ------------------------------------------------------------
+
+us_egyptian_total <- egyptian_us |>
+  filter(variable == "egyptian") |>
+  summarise(value = sum(estimate, na.rm = TRUE)) |>
+  pull(value)
+
+ny_egyptian_total <- egyptian_ny_state |>
+  filter(variable == "egyptian") |>
+  summarise(value = sum(estimate, na.rm = TRUE)) |>
+  pull(value)
+
+ny_share_us <- 100 * ny_egyptian_total / us_egyptian_total
+
+cat(
+  "\nEstimated Egyptian ancestry population in the United States:",
+  comma(us_egyptian_total), "\n"
+)
+
+cat(
+  "Estimated Egyptian ancestry population in New York State:",
+  comma(ny_egyptian_total), "\n"
+)
+
+cat(
+  "Percentage of the US Egyptian ancestry estimate in New York State:",
+  round(ny_share_us, 2), "%\n"
+)
+
+major_metro_shares <- egyptian_metro_wide |>
+  filter(
+    str_detect(
+      NAME,
+      regex("Los Angeles|Washington|Nashville|Raleigh|Trenton",
+            ignore_case = TRUE)
+    )
+  ) |>
+  mutate(
+    share_of_US_Egyptian_population =
+      100 * egyptian / us_egyptian_total
+  ) |>
+  arrange(desc(share_of_US_Egyptian_population)) |>
+  transmute(
+    `Metropolitan area` = NAME,
+    `Egyptian ancestry estimate` = comma(egyptian),
+    `Share of US Egyptian estimate (%)` =
+      round(share_of_US_Egyptian_population, 2)
+  )
+
+cat("\nEgyptian Ancestry in Selected Metropolitan Areas as a Share of the US Total\n")
+kable(major_metro_shares)
+
+# ------------------------------------------------------------
+# 8. RELATIONSHIP BETWEEN POPULATION AND RESIDENTIAL UNITS
+# ------------------------------------------------------------
+
+population_housing <- tract_analysis |>
+  filter(
+    !is.na(total_population),
+    !is.na(total_residential_units)
+  )
+
+population_housing_correlation <- cor(
+  population_housing$total_population,
+  population_housing$total_residential_units,
+  use = "complete.obs"
+)
+
+cat(
+  "\nCorrelation between population and residential units:",
+  round(population_housing_correlation, 3), "\n"
+)
+
+population_housing_plot <- ggplot(
+  population_housing,
+  aes(
+    x = total_residential_units,
+    y = total_population
+  )
+) +
+  geom_point(alpha = 0.35) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_x_continuous(labels = comma) +
+  scale_y_continuous(labels = comma) +
+  labs(
+    title = "Population and Residential Units Across NYC Census Tracts",
+    x = "Residential units",
+    y = "Total population",
+    caption = "Sources: 2024 ACS 5-year estimates and NYC PLUTO."
+  ) +
+  theme_minimal()
+
+print(population_housing_plot)
+
+ggsave(
+  "data/mp03/population_housing_scatterplot.png",
+  population_housing_plot,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+# ------------------------------------------------------------
+# 9. NEIGHBORHOODS WITH THE TALLEST BUILDINGS
+# ------------------------------------------------------------
+
+floors_by_nta <- pluto_tract_check |>
+  filter(
+    !is.na(NTA2020),
+    !is.na(NTAName),
+    !is.na(numfloors),
+    as.numeric(numfloors) > 0
+  ) |>
+  group_by(NTA2020, NTAName, BoroName) |>
+  summarise(
+    average_floors = mean(as.numeric(numfloors), na.rm = TRUE),
+    maximum_floors = max(as.numeric(numfloors), na.rm = TRUE),
+    property_records = n(),
+    .groups = "drop"
+  ) |>
+  filter(property_records >= 30) |>
+  arrange(desc(average_floors)) |>
+  slice_head(n = 10) |>
+  mutate(average_floors = round(average_floors, 2))
+
+cat("\nNYC Neighborhoods with the Tallest Buildings\n")
+kable(floors_by_nta)
+
+# ------------------------------------------------------------
+# 10. POPULATION IN PRIMARILY COMMERCIAL/MIXED-USE TRACTS
+# ------------------------------------------------------------
+
+# Download the PLUTO land-use field.
+# Convert BBL to character in both datasets to ensure matching types.
+
+pluto_landuse <- read_csv(
+  paste0(
+    "https://data.cityofnewyork.us/resource/64uk-42ks.csv?",
+    "$select=bbl,landuse&$limit=1000000"
+  ),
+  show_col_types = FALSE
+) |>
+  mutate(bbl = as.character(bbl))
+
+pluto_landuse_joined <- pluto_tract_check |>
+  select(bbl, GEOID) |>
+  mutate(bbl = as.character(bbl)) |>
+  left_join(pluto_landuse, by = "bbl") |>
+  filter(!is.na(GEOID))
+
+commercial_by_tract <- pluto_landuse_joined |>
+  group_by(GEOID) |>
+  summarise(
+    property_records = n(),
+    commercial_mixed_records = sum(
+      as.character(landuse) %in% c("4", "5"),
+      na.rm = TRUE
+    ),
+    commercial_mixed_share =
+      commercial_mixed_records / property_records,
+    .groups = "drop"
+  ) |>
+  filter(
+    property_records >= 30,
+    commercial_mixed_share > 0.50
+  )
+
+commercial_population <- tract_population |>
+  inner_join(commercial_by_tract, by = "GEOID")
+
+commercial_population_total <- sum(
+  commercial_population$total_population,
+  na.rm = TRUE
+)
+
+nyc_population_total <- sum(
+  tract_population$total_population,
+  na.rm = TRUE
+)
+
+commercial_population_share <-
+  100 * commercial_population_total / nyc_population_total
+
+cat(
+  "\nEstimated population in primarily commercial/mixed-use tracts:",
+  comma(commercial_population_total), "\n"
+)
+
+cat(
+  "Share of NYC population in these tracts:",
+  round(commercial_population_share, 2), "%\n"
+)
+
+cat(
+  "Number of qualifying Census tracts:",
+  nrow(commercial_population), "\n"
+)
+
+# ------------------------------------------------------------
+# 11. MAP OF EGYPTIAN ANCESTRY BY NYC NEIGHBORHOOD
+# ------------------------------------------------------------
+
+egyptian_nta_map_data <- nyc_nta_population |>
+  filter(
+    !is.na(egyptian),
+    !is.na(total_population),
+    total_population > 0
+  ) |>
+  mutate(
+    egyptian_share = 100 * egyptian / total_population
+  )
+
+egyptian_ancestry_map <- ggplot(egyptian_nta_map_data) +
+  geom_sf(
+    aes(fill = egyptian),
+    color = "white",
+    linewidth = 0.1
+  ) +
+  scale_fill_viridis_c(
+    option = "plasma",
+    labels = comma,
+    na.value = "grey90"
+  ) +
+  labs(
+    title = "Estimated Egyptian Ancestry Population by NYC Neighborhood",
+    fill = "Egyptian ancestry\nestimate",
+    caption = "Source: 2024 American Community Survey, 5-year estimates."
+  ) +
+  theme_minimal()
+
+print(egyptian_ancestry_map)
+
+ggsave(
+  "data/mp03/egyptian_ancestry_by_nta_map.png",
+  egyptian_ancestry_map,
+  width = 9,
+  height = 8,
+  dpi = 300
+)
+
+# ------------------------------------------------------------
+# 12. MAP OF NYC NEIGHBORHOOD POPULATION DENSITY
+# ------------------------------------------------------------
+
+nta_density_map <- nyc_nta_population |>
+  filter(
+    !is.na(total_population),
+    total_population > 0
+  ) |>
+  mutate(
+    area_sq_miles =
+      as.numeric(st_area(geometry)) / 27878400,
+    population_density =
+      total_population / area_sq_miles
+  )
+
+population_density_map <- ggplot(nta_density_map) +
+  geom_sf(
+    aes(fill = population_density),
+    color = "white",
+    linewidth = 0.1
+  ) +
+  scale_fill_viridis_c(
+    option = "viridis",
+    labels = comma,
+    na.value = "grey90"
+  ) +
+  labs(
+    title = "Population Density Across NYC Neighborhoods",
+    fill = "People per\nsquare mile",
+    caption = "Sources: 2024 ACS 5-year estimates and 2020 NYC Neighborhood Tabulation Areas."
+  ) +
+  theme_minimal()
+
+print(population_density_map)
+
+ggsave(
+  "data/mp03/nyc_population_density_map.png",
+  population_density_map,
+  width = 9,
+  height = 8,
+  dpi = 300
+)
+
+# ------------------------------------------------------------
+# 13. SAVE ANALYSIS RESULTS
+# ------------------------------------------------------------
+
+saveRDS(
+  list(
+    tract_analysis = tract_analysis,
+    office_by_tract = office_by_tract,
+    residential_by_nta = residential_by_nta,
+    density_by_space = density_by_space,
+    density_by_unit = density_by_unit,
+    top_metros_outside_nyc = top_metros_outside_nyc,
+    la_egyptian_table = la_egyptian_table,
+    floors_by_nta = floors_by_nta,
+    commercial_population = commercial_population
+  ),
+  "data/mp03/exploratory_analysis_results.rds"
+)
+
+```
+
+
+
+
+## Atlas of American Communities: Egyptian Americans
+
+### Egyptian Americans Across the United States
+Egyptian Americans are individuals living in the United States who have  Egyptian ancestry, which can be from whether they immigrated from Egypt or are descendants of Egyptian immigrants. I chose to focus on Egyptian Americans because, as an Egyptian living in New York, I wanted to better understand where my community has settled and how residential patterns relate to population density, housing, and urban development.
+
+According to my analysis, the estimated Egyptian ancestry population in the United States is 329,847 people. Approximately 39,879 live in New York State, representing 12.09% of the national estimate. Among the metropolitan areas examined, Los Angeles has an estimated Egyptian population of 29,741, followed by Washington, D.C., with 15,069, and Nashville, with 12,012. These findings show that Egyptian Americans are distributed across several metropolitan areas. Large cities may attract immigrant communities because of employment opportunities, educational institutions, established family networks, and cultural resources. It is also important to distinguish between population size and population percentage. A city can have fewer Egyptian residents overall but a higher percentage of Egyptian residents relative to its total population.
+Code related to the final deliverable of the assignment goes here. 
+
+### Egyptian Americans in New York City
+New York City is particularly important because of its long history of immigration and cultural diversity. My neighborhood map shown below provides a closer look at the distribution of Egyptian ancestry estimates throughout the city. Comparing this map with the population density map helps illustrate how residential patterns may relate to the number of people living in different neighborhoods. Areas with more housing and higher population density may accommodate larger communities. However, population density alone does not explain settlement patterns, as affordability, employment, transportation, family connections, and cultural institutions may also influence where Egyptian Americans choose to live.
+
+### Historical Context
+Historically, Egyptian immigration to the United States developed through several waves. Migration increased following the Immigration and Nationality Act of 1965, which eliminated the national-origins quota system and expanded immigration opportunities through family reunification and employment. Political developments, economic conditions, and educational opportunities also influenced migration from Egypt. Over time, Egyptian immigrants established communities in metropolitan areas such as New York, where family networks, religious institutions, businesses, and cultural organizations helped newcomers maintain connections to their heritage.
+
+### Maps of Egyptian American Communities
+
+```{r, echo=FALSE, out.width="100%"}
+knitr::include_graphics("data/mp03/egyptian_ancestry_by_nta_map.png")
+```
+
+```{r, echo=FALSE, out.width="100%"}
+knitr::include_graphics("data/mp03/nyc_population_density_map.png")
+```
+
+Overall, this project helped me better understand the geographic distribution of Egyptian Americans and the importance of metropolitan areas in immigrant settlement. One of the most interesting findings was the community's presence across multiple American cities. However, ancestry estimates have limitations and may not capture everyone who identifies as Egyptian American.
+
+
+::: {.callout-note title="AI Usage Statement" collapse="true"}
+
+For this project, I used CHATGPT to help with troubleshooting R and Quarto code, debugging errors, and understanding Census and PLUTO data.
+
+:::
+
+
+
+
+------------------------------------------------------------------------
+
+This work ©2025 by mariamtibrahim-cpu was initially prepared as a Mini-Project for
+STA 9750 at Baruch College. More details about this course can be found at
+[the course site](https://michael-weylandt.com/STA9750) and instructions for
+this assignment can be found at 
+[MP #03](https://michael-weylandt.com/STA9750/mini/mini03.html)
