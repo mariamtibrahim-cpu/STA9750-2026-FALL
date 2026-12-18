@@ -1,0 +1,123 @@
+---
+title: "Neighborhood Socioeconomic Context and Restaurant Inspection Outcomes in New York City"
+subtitle: "A study of inspection scores, critical violations, and neighborhood differences"
+author: "Mariam Ibrahim"
+date: "December 17, 2026"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: false
+    theme: sandstone
+    code-fold: false
+---
+
+## Introduction: Why restaurant inspections matter
+
+New York City restaurant inspections assess food handling, temperature control, hygiene, equipment maintenance, and pest prevention. Public results help customers make informed decisions and help the city identify establishments that may need attention.
+
+Inspection outcomes may also reflect the neighborhoods where restaurants operate. Neighborhoods differ in income and other social and economic conditions. This raises an important public-health question: **How is neighborhood socioeconomic context associated with restaurant inspection outcomes in NYC?**
+
+This question is important because food safety is a public-health concern across the entire city. If inspection outcomes vary systematically across neighborhoods, understanding those patterns may help researchers and public agencies identify where additional support, education, or inspection resources could be useful. At the same time, neighborhood-level relationships must be interpreted carefully. A restaurant's location does not establish the quality of its management, and an association between neighborhood income and inspection scores does not prove that income causes food-safety problems.
+
+I approached the overarching question through three supporting questions:
+
+1. Do serious food-safety violation rates differ across NYC neighborhoods?
+2. Is neighborhood median income associated with serious violations after accounting for cuisine type, borough, and inspection year?
+3. For repeatedly inspected restaurants, do outcomes improve or worsen over time, and does this vary by neighborhood socioeconomic context?
+
+The analyses examine geographic variation, income and inspection scores, and whether the income relationship remains when each restaurant is counted once.
+
+## Data and approach
+
+The primary source was the New York City Department of Health and Mental Hygiene's restaurant inspection results. The dataset includes restaurant identifiers, borough, cuisine description, inspection dates, inspection type, violation information, inspection scores, grades, and geographic fields such as census tract, community board, and neighborhood tabulation area (NTA). These fields make it possible to examine inspection outcomes at more than one geographic level.
+
+I combined restaurant inspection information with neighborhood median household income estimates associated with census tracts. Median household income is used as an indicator of neighborhood socioeconomic context. It is not a complete measure of neighborhood resources or residents' economic circumstances, but it provides a consistent way to compare areas.
+
+The analysis used several complementary approaches. First, I summarized inspection scores and compared the frequency of critical violations across community districts and neighborhood areas. Second, I used regression models to examine the relationship between median household income and inspection scores while accounting for borough. Third, I compared an inspection-level analysis with a restaurant-level analysis in which multiple inspections for the same restaurant were summarized. This final comparison helps assess whether the income relationship is driven only by restaurants that appear repeatedly in the inspection records.
+
+The main inspection-level income model included 71,339 observations. The restaurant-level dataset included 19,202 restaurants. A separate inspection-cycle analysis used 56,984 observations. These sample sizes differ because each analysis uses a different unit of observation and data preparation. They should not be treated as interchangeable.
+
+In NYC's scoring system, **lower inspection scores indicate better results**. Violations receive points based on seriousness; scores from 0 to 13 earn an A, 14 to 27 a B, and 28 or higher a C. Thus, a negative income coefficient indicates slightly better scores in higher-income neighborhoods.
+
+## Finding 1: Inspection outcomes vary across neighborhoods
+
+The distribution of inspection scores provides a first look at the data. Of the 71,339 observations in the main analysis, 23,031 had scores from 0 to 10 and another 25,667 had scores from 11 to 20. Together, these two groups account for most observations. There were 12,045 scores from 21 to 30, 5,337 from 31 to 40, and 5,259 scores of 41 or higher.
+
+![Distribution of restaurant inspection scores](figures/score_distribution.png)
+
+*Figure 1. Inspection score distribution in the analysis dataset. Lower scores represent better inspection outcomes.*
+
+Critical-violation rates also varied across the city. Community district 205 had the highest rate in the district summary (86.2%), while district 313 had the lowest (70.4%). At the NTA level, SI28 had a rate of 89.6% based on 154 inspections. MN99 had a rate of 51.6%, but this was based on only 31 inspections. Small samples can produce unstable rates, so these figures are not definitive neighborhood safety rankings.
+
+![Critical violation rates in selected community districts](figures/district_critical_rates.png)
+
+*Figure 2. Ten community districts with the highest and ten with the lowest observed critical-violation rates in the district summary. Rates are descriptive and may be affected by the number and type of inspections.*
+
+A borough analysis also found statistically significant differences in inspection scores across the five boroughs. The analysis of variance produced an F-statistic of 72.42, with a p-value below 0.001. This indicates that the average scores were not all the same across boroughs. It does not show that every borough differs from every other borough; pairwise comparisons would be needed to establish which specific boroughs differ.
+
+Together, these results answer the first supporting question in part: recorded critical-violation rates and inspection scores vary across geographic areas. However, the descriptive comparisons do not adjust for restaurant characteristics, inspection timing, or the number of observations in each area. Neighborhood differences should therefore be understood as patterns in the available inspection records, not as proof that one neighborhood's restaurants are inherently safer or less safe.
+
+## Finding 2: Neighborhood income has a small association with inspection scores
+
+The main regression model related neighborhood median household income to inspection scores while accounting for borough. Income was measured in $10,000 units.
+
+The estimated income coefficient was -0.141. In practical terms, a $10,000 increase in neighborhood median household income was associated with an inspection score approximately 0.14 points lower, on average, holding borough constant. Since lower scores indicate better inspection outcomes, the direction of the association suggests slightly better scores in higher-income neighborhoods.
+
+The relationship was statistically significant, with a p-value below 0.001. But statistical significance does not necessarily mean that the relationship is large or practically important. The model's R-squared was approximately 0.006, meaning that income and borough together explained about 0.6% of the variation in inspection scores in this dataset. Most of the differences in scores were not explained by these variables.
+
+![Neighborhood income and average restaurant inspection score](figures/income_inspection_relationship.png)
+
+*Figure 3. Each point represents one restaurant. The fitted line summarizes the overall linear relationship between neighborhood median income and average restaurant inspection score.*
+
+When each restaurant was counted once, the 19,202-restaurant model estimated an income coefficient of -0.088: a $10,000 income increase was associated with an average score about 0.09 points lower, controlling for borough (p < 0.001). The model explained 1.0% of score variation. The direction remained similar to the inspection-level result, suggesting that the association is not solely driven by restaurants appearing repeatedly. The effect remained small.
+
+The borough interaction analysis tested whether the income-score relationship differed by borough. In the inspection-cycle model, the Queens interaction was statistically significant, while the other borough interactions were not. In the restaurant-level interaction model, the Queens interaction was close to, but did not meet, the conventional 0.05 threshold (p = 0.055). This is limited evidence of borough variation, not proof that slopes differ in every borough.
+
+This answers the second supporting question only partially. The completed main models account for borough, but the reported final models do not jointly adjust for cuisine type and inspection year as specified in the original question. The findings should therefore be described as an association after accounting for borough, not as an association independent of all restaurant and inspection characteristics.
+
+## Finding 3: What repeated observations tell us — and what they do not
+
+Restaurants can appear more than once in inspection records. Treating every inspection as a separate observation gives greater weight to restaurants inspected multiple times. Summarizing the data so that each restaurant appears once changes the question: instead of describing the relationship across inspection events, it describes the relationship across restaurants' average scores.
+
+The comparison was informative. The inspection-level model using 56,984 observations estimated an income coefficient of -0.104 and explained 0.55% of score variation. The restaurant-level model using 19,202 observations estimated an income coefficient of -0.088 and explained 1.01% of score variation. Both income coefficients were statistically significant at p < 0.001.
+
+This comparison supports the conclusion that the small negative association between neighborhood income and inspection score persists under a different unit of analysis. It is a robustness check, not a direct test of whether individual restaurants improve or worsen over time.
+
+The third original supporting question asked whether repeated-inspection outcomes change over time and whether those changes vary with neighborhood socioeconomic context. The completed comparison does not establish that pattern. To answer it directly, a future analysis would need to follow the same restaurants across dated inspection events, define a consistent inspection sequence or time interval, and model within-restaurant changes. It would also need to test whether those changes differ by neighborhood income. The current results should not be interpreted as evidence that restaurants improved or worsened over time.
+
+## How the findings relate to prior research
+
+Previous research has examined how neighborhood characteristics and inspection practices relate to restaurant food-safety outcomes. Leinwand, Glanz, Keenan, and Branas (2017) studied restaurant inspections in Philadelphia and considered neighborhood sociodemographic characteristics, restaurant type, inspection frequency, and different categories of violations. Their findings showed that associations could differ depending on restaurant type and the kind of violation being examined. This is relevant to the NYC analysis because it cautions against treating all violations or all restaurants as identical.
+
+Medu and colleagues (2017), in the RestoFreq study, compared annual inspections with twice-yearly inspections among higher-risk restaurants in Saskatoon. They found improvements over time in both groups, but no statistically significant difference between the two inspection-frequency approaches. This research highlights why inspection timing and repeated observations matter when interpreting inspection data. More frequent inspections do not automatically translate into better outcomes.
+
+The NYC analysis adds a city-specific perspective by linking restaurant inspection outcomes with neighborhood median household income and comparing results across geographic areas. Its results are consistent with the broader idea that neighborhood context may be related to food-safety patterns, while also showing that the income association with inspection scores is modest. Because the studies use different cities, data, outcome definitions, and methods, their numerical results should not be compared as though they measured exactly the same thing.
+
+## Limitations and next steps
+
+Several limitations shape the conclusions. The analysis is observational and identifies associations, not causal effects. Neighborhood median income is an area-level measure assigned through geographic matching; it does not represent the income of restaurant owners, employees, or customers, and it cannot capture every dimension of neighborhood socioeconomic context.
+
+The models explain only a small share of score variation. Other relevant factors may include restaurant size, management and staffing practices, cuisine, chain status, inspection type, and time since the previous inspection. Geographic rates are also affected by the number of inspections in each area, and small samples may be unstable. Finally, the completed models did not fully adjust for cuisine type and inspection year or estimate within-restaurant changes over time.
+
+Future work should include cuisine, inspection year, inspection type, and restaurant characteristics in the same model. A longitudinal analysis could follow each restaurant across inspections to estimate within-restaurant changes over time and test whether those changes vary by neighborhood income. Geographic estimates should include uncertainty intervals and minimum sample-size rules. Additional measures, such as poverty, unemployment, and housing conditions, could also provide a broader view than median income alone.
+
+## Conclusion
+
+The analysis found geographic variation in critical-violation rates and inspection scores, along with a statistically significant negative association between neighborhood median income and inspection scores after accounting for borough. The association remained when each restaurant was counted once.
+
+However, the estimated score difference for a $10,000 increase in median income was less than two-tenths of a point, and the models explained only 0.5% to 1% of score variation. Neighborhood income is associated with inspection outcomes in this analysis, but it is not a strong standalone explanation. These findings do not establish that income causes inspection differences or that restaurants in lower-income neighborhoods are less safe. A fuller explanation requires restaurant characteristics, inspection timing, and longitudinal analysis.
+
+## Project materials and references
+
+**Related project report:** https://docs.google.com/presentation/d/1dnHvBhObiLPJi0GjEoL7JEOirkQEii2WEEExqXcUf2s/edit?usp=sharing
+
+**Data and background**
+
+- [NYC Department of Health: Food Establishment Inspections](https://www.nyc.gov/site/doh/services/restaurant-grades.page)
+- [NYC Department of Health: Letter Grading for Restaurants](https://www.nyc.gov/site/doh/business/food-operators/letter-grading-for-restaurants.page)
+
+**Research literature**
+
+- Leinwand, S. E., Glanz, K., Keenan, B. T., & Branas, C. C. (2017). “Inspection Frequency, Sociodemographic Factors, and Food Safety Violations in Chain and Nonchain Restaurants, Philadelphia, Pennsylvania, 2013–2014.” *Public Health Reports*, 132(2), 180–187. [https://doi.org/10.1177/0033354916687741](https://doi.org/10.1177/0033354916687741)
+- Medu, O., Turner, H., Cushon, J. A., Melis, D., Rea, L., Abdellatif, T., Neudorf, C. O., & Schwandt, M. (2017). “Restaurant Inspection Frequency: The RestoFreq Study.” *Canadian Journal of Public Health*, 107(6), e533–e537. [https://doi.org/10.17269/cjph.107.5399](https://doi.org/10.17269/cjph.107.5399)
