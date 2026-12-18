@@ -1,0 +1,440 @@
+---
+title: "Neighborhood Socioeconomic Context and NYC Restaurant Inspection Outcomes"
+author: "Mariam Ibrahim"
+date: "December 17, 2026"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    code-fold: false
+    theme: cosmo
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# Introduction
+
+Restaurant inspections are an important part of New York City's public-health system. They document whether food-service establishments comply with health requirements and provide information that can help the public understand food-safety conditions across neighborhoods. Inspection outcomes, however, may differ across places for many reasons. Restaurant characteristics, cuisine, inspection timing, enforcement practices, and neighborhood context may all be related to the patterns visible in administrative data.
+
+This report examines the relationship between neighborhood socioeconomic context and restaurant inspection outcomes in New York City. The main research question is: **How is neighborhood socioeconomic context associated with restaurant inspection outcomes in NYC?** The analysis focuses on median household income as a measure of neighborhood socioeconomic context. It considers three connected questions. First, how do critical-violation rates vary across community districts? Second, is neighborhood median household income associated with inspection scores after accounting for borough? Third, does the income association remain visible when the analysis is restricted to routine cycle inspections and when inspection records are summarized at the restaurant level?
+
+These questions address different aspects of the broader research question. Community-district comparisons describe the geographic distribution of critical violations. Regression models examine whether income is statistically associated with inspection scores while accounting for broad borough differences. Additional models test whether the observed relationship is sensitive to the choice of inspection records or to repeated observations from the same restaurant.
+
+The analysis is descriptive and observational. It does not test whether neighborhood income causes better or worse restaurant inspection outcomes. Income is used as an indicator of neighborhood context, not as a characteristic of an individual restaurant owner, employee, or customer. The results should therefore be interpreted as associations in the available administrative data.
+
+# Data sources
+
+## NYC restaurant inspection records
+
+The primary source is the New York City Department of Health and Mental Hygiene's Restaurant Inspection Results dataset, published through NYC Open Data. The data contain restaurant identifiers, boroughs, cuisine descriptions, inspection dates and types, violation information, inspection scores, and geographic fields such as community board, census tract, and neighborhood tabulation area (NTA). The dataset is available through the NYC Open Data resource endpoint:
+
+<https://data.cityofnewyork.us/resource/43nn-pn8j.csv>
+
+The source is organized around inspection violations, so a restaurant inspection may appear on multiple rows when several violations were recorded. Treating every row as an independent inspection would overcount inspections and give more weight to inspections with more listed violations. To avoid that problem, the analysis groups records by restaurant identifier, inspection date, and inspection type. Each resulting group represents one inspection event.
+
+For each inspection event, the analysis creates a binary indicator for whether at least one recorded violation was classified as critical. It also retains the maximum reported inspection score within the event. This produces an inspection-level dataset that is more appropriate for comparing inspection outcomes than the original violation-level file.
+
+## Neighborhood income data
+
+Neighborhood socioeconomic context is measured using median household income from the U.S. Census Bureau's 2020–2024 American Community Survey (ACS) five-year estimates. The analysis retrieves ACS table B19013, which reports median household income, at the census-tract level for the five New York City counties. The five boroughs correspond to these county Federal Information Processing Series (FIPS) codes: Bronx 005, Brooklyn 047, Manhattan 061, Queens 081, and Staten Island 085.
+
+The ACS five-year estimate is used because it provides tract-level coverage and is less volatile than a one-year estimate for small geographic areas. It is still an estimate, not a direct count, and the Census Bureau provides a margin of error. The analysis uses the published estimate as the income measure and does not treat small differences between tracts as exact or definitive.
+
+# Data acquisition and preparation
+
+The following code downloads the NYC inspection data and obtains the ACS income estimates. A Census API key must be configured in the local R environment before running the ACS request. The key should not be written directly into this report or committed to GitHub.
+
+```{r}
+required_packages <- c("tidyverse", "tidycensus", "knitr", "scales", "broom")
+missing_packages <- required_packages[
+  !required_packages %in% rownames(installed.packages())
+]
+if (length(missing_packages) > 0) {
+  install.packages(missing_packages)
+}
+invisible(lapply(required_packages, library, character.only = TRUE))
+
+# Download the NYC inspection records from the current Socrata resource endpoint.
+restaurant_url <- "https://data.cityofnewyork.us/resource/43nn-pn8j.csv?$limit=500000"
+restaurant_raw <- read.csv(
+  restaurant_url,
+  stringsAsFactors = FALSE,
+  na.strings = c("", "NA"),
+  check.names = TRUE
+)
+
+# Confirm the source file dimensions and field names.
+dim(restaurant_raw)
+names(restaurant_raw)
+```
+
+The source fields are standardized below so the rest of the analysis uses consistent names. The helper function finds fields even if punctuation or capitalization differs between versions of the downloaded file.
+
+```{r}
+clean_names_simple <- function(x) {
+  tolower(gsub("[^a-z0-9]", "", x))
+}
+
+find_field <- function(data, choices) {
+  data_names <- clean_names_simple(names(data))
+  choice_names <- clean_names_simple(choices)
+  match_index <- match(choice_names, data_names)
+  match_index <- match_index[!is.na(match_index)]
+  if (length(match_index) == 0) {
+    stop("Could not find a required field: ", paste(choices, collapse = " / "))
+  }
+  names(data)[match_index[1]]
+}
+
+get_field <- function(data, choices) {
+  data[[find_field(data, choices)]]
+}
+
+restaurant_clean <- restaurant_raw %>%
+  transmute(
+    CAMIS = as.character(camis),
+    BORO = str_to_title(as.character(boro)),
+    inspection_date = as.Date(inspection_date),
+    inspection_type = as.character(inspection_type),
+    cuisine = as.character(cuisine_description),
+    critical_flag = as.character(critical_flag),
+    score = as.numeric(score),
+    community_board = as.character(community_board),
+    census_tract_raw = as.numeric(census_tract),
+    NTA = as.character(nta)
+  ) %>%
+  mutate(
+    county_fips = recode(
+      BORO,
+      "Bronx" = "005",
+      "Brooklyn" = "047",
+      "Manhattan" = "061",
+      "Queens" = "081",
+      "Staten Island" = "085",
+      .default = NA_character_
+    ),
+    tract_part = if_else(
+      !is.na(census_tract_raw),
+      sprintf("%06d", as.integer(census_tract_raw)),
+      NA_character_
+    ),
+    census_tract = if_else(
+      !is.na(county_fips) & !is.na(tract_part),
+      paste0("36", county_fips, tract_part),
+      NA_character_
+    )
+  )
+
+# One row per restaurant inspection event, rather than one row per violation.
+inspection_data <- restaurant_clean %>%
+  filter(!is.na(CAMIS), !is.na(inspection_date), !is.na(inspection_type)) %>%
+  group_by(CAMIS, inspection_date, inspection_type) %>%
+  summarise(
+    BORO = first(na.omit(BORO), default = NA_character_),
+    cuisine = first(na.omit(cuisine), default = NA_character_),
+    community_board = first(na.omit(community_board), default = NA_character_),
+    census_tract = first(na.omit(census_tract), default = NA_character_),
+    NTA = first(na.omit(NTA), default = NA_character_),
+    critical_violation = any(str_to_lower(critical_flag) == "critical", na.rm = TRUE),
+    inspection_score = if (all(is.na(score))) NA_real_ else max(score, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+cat("Raw rows:", nrow(restaurant_raw), "\n")
+cat("Inspection events:", nrow(inspection_data), "\n")
+cat(
+  "Duplicate inspection keys:",
+  sum(duplicated(inspection_data[c("CAMIS", "inspection_date", "inspection_type")])),
+  "\n"
+)
+```
+
+The inspection-event key is checked for duplicates after aggregation. The expected result is zero because each combination of restaurant, date, and inspection type should appear once in the prepared data. Critical violations are identified at the event level: an inspection is marked as having a critical violation if at least one row in that event has a critical flag.
+
+The next step retrieves the ACS tract-level income estimates and joins them to the inspection records using the 11-digit census tract GEOID.
+
+```{r}
+if (Sys.getenv("CENSUS_API_KEY") == "") {
+  stop("Set CENSUS_API_KEY in your local R environment before rendering.")
+}
+
+income_raw <- tidycensus::get_acs(
+  geography = "tract",
+  variables = c(median_income = "B19013_001"),
+  state = "NY",
+  county = c("Bronx", "Kings", "New York", "Queens", "Richmond"),
+  year = 2024,
+  survey = "acs5",
+  output = "wide",
+  geometry = FALSE
+) %>%
+  transmute(
+    census_tract = GEOID,
+    median_income = median_incomeE,
+    income_moe = median_incomeM
+  )
+
+inspection_with_income <- inspection_data %>%
+  left_join(income_raw, by = "census_tract")
+
+inspection_analysis <- inspection_with_income %>%
+  filter(
+    !is.na(median_income),
+    !is.na(inspection_score),
+    !is.na(BORO),
+    !is.na(census_tract)
+  )
+
+cat("Inspection events:", nrow(inspection_data), "\n")
+cat("Events matched to an income estimate:", sum(!is.na(inspection_with_income$median_income)), "\n")
+cat("Complete analysis observations:", nrow(inspection_analysis), "\n")
+cat("Tracts represented:", n_distinct(inspection_analysis$census_tract), "\n")
+```
+
+The joined dataset does not include every original inspection event. Some records lack a usable census tract, some geographic identifiers may not match an ACS tract, and some records have missing inspection scores or income estimates. Regression analyses use complete observations for the variables in the model. This complete-case approach makes the model sample explicit, but it may introduce selection bias if missingness is systematically related to neighborhood or inspection characteristics.
+
+# Descriptive analysis
+
+## Critical violations across community districts
+
+The first descriptive question is whether the share of inspections with at least one critical violation differs across community districts. The rate is calculated as the number of inspection events with a critical violation divided by all inspection events in the district. This is an inspection-level rate, not the percentage of restaurants that have ever received a critical violation. A restaurant inspected more than once can therefore contribute more than one event.
+
+```{r}
+district_results <- inspection_data %>%
+  filter(!is.na(community_board), community_board != "") %>%
+  group_by(community_board) %>%
+  summarise(
+    total_inspections = n(),
+    critical_inspections = sum(critical_violation, na.rm = TRUE),
+    critical_rate = critical_inspections / total_inspections,
+    .groups = "drop"
+  ) %>%
+  filter(total_inspections >= 30) %>%
+  arrange(desc(critical_rate))
+
+district_results %>%
+  mutate(critical_rate = percent(critical_rate, accuracy = 0.1)) %>%
+  slice_head(n = 10) %>%
+  knitr::kable(
+    col.names = c("Community district", "Inspections", "Critical inspections", "Critical rate"),
+    caption = "Ten community districts with the highest critical-violation rates (minimum 30 inspections)"
+  )
+
+ggplot(district_results,
+       aes(x = reorder(community_board, critical_rate), y = critical_rate)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = percent_format()) +
+  labs(
+    title = "Critical-violation rates by NYC community district",
+    x = "Community district",
+    y = "Inspections with at least one critical violation"
+  ) +
+  theme_minimal()
+```
+
+The minimum-inspection threshold reduces the chance that a district appears unusually high or low solely because it has very few recorded inspections. Even with this threshold, district rates are descriptive and should not be interpreted as a direct ranking of restaurant quality. Districts can differ in the types of restaurants they contain, the frequency and timing of inspections, and the mix of inspection types represented in the data.
+
+The district comparison is useful because it shows whether inspection outcomes are geographically uniform. If rates vary, that variation motivates a closer look at neighborhood context. It does not, by itself, establish that income explains the differences. Community districts and census tracts are also different geographic units, so the district-level descriptive comparison should not be treated as if it were the tract-level regression analysis.
+
+## Distribution of inspection scores
+
+Inspection scores provide a second view of inspection outcomes. Higher scores generally indicate more points assigned for violations and therefore less favorable inspection results. The distribution is typically right-skewed: many scores are concentrated at lower values, while a smaller number of inspections have much higher scores. Extremely high values can have a strong influence on the mean and on ordinary least-squares regression.
+
+```{r}
+score_summary <- inspection_data %>%
+  summarise(
+    inspections = n(),
+    nonmissing_scores = sum(!is.na(inspection_score)),
+    mean_score = mean(inspection_score, na.rm = TRUE),
+    median_score = median(inspection_score, na.rm = TRUE),
+    minimum = min(inspection_score, na.rm = TRUE),
+    maximum = max(inspection_score, na.rm = TRUE)
+  )
+
+knitr::kable(score_summary, digits = 2,
+             caption = "Summary of inspection scores")
+
+ggplot(inspection_data, aes(x = inspection_score)) +
+  geom_histogram(binwidth = 5, boundary = 0, na.rm = TRUE) +
+  labs(
+    title = "Distribution of NYC restaurant inspection scores",
+    x = "Inspection score",
+    y = "Number of inspection events"
+  ) +
+  theme_minimal()
+```
+
+The score distribution provides context for interpreting the regression coefficients. A coefficient of less than one point per $10,000 of neighborhood income is small relative to the spread of inspection scores. Statistical significance should therefore be considered separately from practical importance.
+
+# Income and inspection scores
+
+The main model evaluates the association between census-tract median household income and inspection score, controlling for borough. Median income is divided by 10,000 so that the coefficient represents the expected score difference associated with a $10,000 increase in neighborhood median household income. Borough is included as a categorical control because broad differences between boroughs may otherwise be mixed into the income association.
+
+```{r}
+income_borough_model <- lm(
+  inspection_score ~ I(median_income / 10000) + BORO,
+  data = inspection_analysis
+)
+
+main_model_table <- broom::tidy(income_borough_model, conf.int = TRUE) %>%
+  mutate(
+    estimate = round(estimate, 3),
+    std.error = round(std.error, 3),
+    conf.low = round(conf.low, 3),
+    conf.high = round(conf.high, 3),
+    p.value = signif(p.value, 3)
+  )
+
+knitr::kable(
+  main_model_table,
+  caption = "Linear regression of inspection score on tract median income and borough"
+)
+
+income_plot_data <- inspection_analysis %>%
+  mutate(income_10k = median_income / 10000)
+
+ggplot(income_plot_data,
+       aes(x = income_10k, y = inspection_score)) +
+  geom_point(alpha = 0.12) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "Neighborhood median income and restaurant inspection scores",
+    x = "Census-tract median household income ($10,000s)",
+    y = "Inspection score"
+  ) +
+  theme_minimal()
+
+summary(income_borough_model)
+```
+
+The previously calculated main model using the matched analysis sample showed a negative income coefficient of approximately -0.141 points per $10,000 increase in median household income, with a very small p-value. The negative direction means that inspections in higher-income tracts tended to have slightly lower scores, after accounting for borough. Because lower inspection scores generally indicate fewer or less serious violations, the direction is consistent with somewhat better inspection outcomes in higher-income neighborhoods.
+
+The size of the estimated relationship is modest. A $10,000 difference in tract median income corresponds to a fraction of one inspection point in the model, which is small compared with the observed spread in scores. The model's R-squared was approximately 0.006 in the earlier analysis, meaning that income and borough together explained less than one percent of the variation in inspection scores. A very small p-value does not make the relationship large or make the model highly predictive. With many observations, even a weak association can be estimated precisely.
+
+Borough coefficients describe differences relative to the reference borough selected by R. They should be interpreted as adjusted differences in average scores, not as evidence that borough itself causes inspection outcomes. The borough controls account for broad geographic differences but do not control for every relevant feature of restaurants or neighborhoods.
+
+# Robustness checks
+
+## Cycle inspections only
+
+The main model includes multiple inspection types. Some inspection types occur for specific administrative or operational reasons and may not be directly comparable with routine inspections. A robustness check therefore restricts the sample to inspection types whose names begin with "Cycle Inspection." This restriction helps assess whether the income association is driven by the inclusion of other inspection categories.
+
+```{r}
+cycle_analysis <- inspection_analysis %>%
+  filter(str_starts(inspection_type, "Cycle Inspection"))
+
+cycle_model <- lm(
+  inspection_score ~ I(median_income / 10000) + BORO,
+  data = cycle_analysis
+)
+
+cycle_model_table <- broom::tidy(cycle_model, conf.int = TRUE) %>%
+  filter(term == "I(median_income/10000)") %>%
+  mutate(
+    estimate = round(estimate, 3),
+    std.error = round(std.error, 3),
+    conf.low = round(conf.low, 3),
+    conf.high = round(conf.high, 3),
+    p.value = signif(p.value, 3)
+  )
+
+knitr::kable(
+  cycle_model_table,
+  caption = "Income coefficient for cycle inspections only"
+)
+
+summary(cycle_model)
+```
+
+In the earlier cycle-only analysis, the estimated income coefficient was approximately -0.104 points per $10,000, compared with approximately -0.141 in the main model. The direction remained negative, and the estimate remained statistically distinguishable from zero. This similarity suggests that the negative association is not solely a result of including non-cycle inspection types. The difference in magnitude also shows that the estimated relationship depends somewhat on the inspection sample.
+
+## Restaurant-level averages
+
+A second robustness check reduces the influence of restaurants with many inspection events. The inspection-level model treats each inspection event as an observation, so restaurants inspected more frequently contribute more rows. To examine whether the pattern persists when each restaurant contributes one observation, the analysis calculates each restaurant's average inspection score and fits a restaurant-level model.
+
+```{r}
+restaurant_level <- inspection_analysis %>%
+  group_by(CAMIS) %>%
+  summarise(
+    BORO = first(na.omit(BORO), default = NA_character_),
+    median_income = first(na.omit(median_income), default = NA_real_),
+    average_score = mean(inspection_score, na.rm = TRUE),
+    inspections = n(),
+    .groups = "drop"
+  ) %>%
+  filter(
+    !is.na(BORO),
+    !is.na(median_income),
+    is.finite(average_score)
+  )
+
+restaurant_model <- lm(
+  average_score ~ I(median_income / 10000) + BORO,
+  data = restaurant_level
+)
+
+restaurant_model_table <- broom::tidy(restaurant_model, conf.int = TRUE) %>%
+  filter(term == "I(median_income/10000)") %>%
+  mutate(
+    estimate = round(estimate, 3),
+    std.error = round(std.error, 3),
+    conf.low = round(conf.low, 3),
+    conf.high = round(conf.high, 3),
+    p.value = signif(p.value, 3)
+  )
+
+knitr::kable(
+  restaurant_model_table,
+  caption = "Income coefficient using one average score per restaurant"
+)
+
+cat("Restaurants in restaurant-level model:", nrow(restaurant_level), "\n")
+summary(restaurant_model)
+```
+
+The earlier restaurant-level model included approximately 19,202 restaurants and produced an income coefficient of approximately -0.088 points per $10,000. The direction remained negative, although the estimated association was smaller than in the inspection-level models. This result suggests that the overall pattern is not entirely driven by restaurants that appear repeatedly in the inspection records.
+
+The restaurant-level model has a different interpretation from the inspection-level model. It compares average scores across restaurants rather than individual inspection events. It also gives each restaurant equal weight, regardless of how many inspections it received. Neither approach is universally preferable: the inspection-level model describes recorded inspection events, while the restaurant-level model describes differences in average outcomes across restaurants.
+
+# Findings and interpretation
+
+Across the analyses, neighborhood median household income was negatively associated with restaurant inspection scores after controlling for borough. The earlier main model estimated a decrease of about 0.141 score points for each $10,000 increase in tract median household income. The cycle-only estimate was about -0.104, and the restaurant-level estimate was about -0.088. The estimates are not identical, but all three point in the same direction.
+
+The consistency of direction across the models is meaningful as a robustness finding, but the small coefficients and low R-squared values are equally important. The models do not suggest that neighborhood income is a strong predictor of an individual inspection score. Most of the variation in scores remains unexplained by the variables included here. Restaurant-specific conditions, management practices, staffing, food handling, cuisine, facility characteristics, inspection timing, and enforcement processes may be relevant but are not fully represented in these models.
+
+The district-level critical-violation rates add geographic context. They show how the proportion of inspection events with at least one critical violation differs across community districts. These differences can help identify areas for further investigation, but they should not be treated as a simple neighborhood-quality ranking. A district with a higher rate may have a different mix of restaurant types, inspection schedules, or reporting patterns. The rate is also based on inspections rather than unique restaurants, so restaurants with multiple visits can contribute multiple times.
+
+Taken together, the results provide a cautious answer to the research question: neighborhood socioeconomic context is associated with inspection outcomes in the available data, but the relationship is weak and should not be interpreted causally. The analysis supports further investigation of neighborhood differences, not the conclusion that income alone determines restaurant health or safety.
+
+# Limitations
+
+Several limitations affect the interpretation of the findings. First, the inspection data are administrative records rather than a random sample of all restaurant conditions. They reflect inspections that occurred and were recorded by the city. Inspection frequency and timing may differ across restaurants and neighborhoods. The data therefore describe observed inspection outcomes, not a continuous measure of food safety.
+
+Second, the critical-violation indicator is constructed by grouping violation rows into inspection events. This is a practical way to avoid counting every violation as a separate inspection, but it depends on the accuracy and consistency of restaurant identifiers, dates, inspection types, and critical-flag values. The score is summarized as the maximum score recorded within each event. That choice should be understood as an event-level summary of the source records.
+
+Third, tract median household income is an ecological measure. It describes the census tract, not the restaurant itself and not the people who own, work at, or visit the restaurant. Associating tract income with restaurant inspection scores does not show that an individual restaurant's financial resources or practices are determined by neighborhood income. The use of tract-level data can also create geographic mismatch when a restaurant's recorded address or tract identifier is incomplete or inaccurate.
+
+Fourth, the regression models control for borough but omit many possible confounders. The low R-squared values indicate that the included predictors explain little of the variation in scores. The analysis does not include detailed restaurant characteristics, ownership, years in operation, staffing, facility conditions, or inspection workload. Statistical significance should not be confused with predictive accuracy or practical importance.
+
+Fifth, inspection events from the same restaurant are not statistically independent. The restaurant-level robustness check addresses unequal restaurant contributions by averaging scores, but it does not replace a model that explicitly accounts for repeated observations, such as a multilevel model or a model with restaurant-clustered standard errors. The current analysis is intended as a transparent exploratory assessment rather than a definitive causal model.
+
+Finally, ACS income estimates have margins of error, and the five-year period represents an average across multiple years rather than a point-in-time measure. The analysis does not propagate ACS uncertainty into the regression estimates. Future work could incorporate ACS margins of error, test alternative neighborhood measures, use restaurant-level covariates, and model repeated inspections directly.
+
+# Conclusion
+
+This report examined whether neighborhood socioeconomic context is associated with NYC restaurant inspection outcomes. Community-district comparisons described variation in critical-violation rates, while regression models tested the association between census-tract median household income and inspection scores after controlling for borough. Cycle-only and restaurant-level models were used to assess whether the main relationship was sensitive to the sample definition and repeated inspection records.
+
+The analyses consistently indicated a small negative association between neighborhood median household income and inspection scores. Higher-income tracts tended to have slightly lower scores, but income and borough explained only a small share of score variation. The results therefore suggest an association, not a strong predictive relationship or a causal effect. Restaurant inspection outcomes are complex and likely reflect many factors beyond neighborhood income.
+
+A useful next step would be to combine neighborhood context with richer restaurant-level information and methods that account for repeated inspections. Such work could help distinguish neighborhood patterns from differences in restaurant composition and inspection practices. For public-health interpretation, the findings should be used to motivate further investigation and equitable attention to food-safety conditions, not to stereotype neighborhoods or individual businesses.
+
+# References
+
+- New York City Department of Health and Mental Hygiene. *Restaurant Inspection Results*. NYC Open Data. <https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j>.
+- U.S. Census Bureau. *2020–2024 American Community Survey 5-Year Data*. <https://www.census.gov/data/developers/data-sets/acs-5year.html>.
+- U.S. Census Bureau. *American Community Survey: Median Household Income (B19013)*. <https://api.census.gov/data/2024/acs/acs5/variables/B19013_001E.html>.
