@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Mariam Ibrahim">
+<meta name="dcterms.date" content="2026-12-17">
+
+<title>Neighborhood Socioeconomic Context and Restaurant Inspection Outcomes in New York City – STA 9750 Submission Material</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-ecffb29ab86c51f33a5c8b4be15da6e0.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">STA 9750 Submission Material</span>
+    </a>
+  </div>
+        <div class="quarto-navbar-tools tools-end">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul class="collapse">
+  <li><a href="#introduction-why-restaurant-inspections-matter" id="toc-introduction-why-restaurant-inspections-matter" class="nav-link active" data-scroll-target="#introduction-why-restaurant-inspections-matter">Introduction: Why restaurant inspections matter</a></li>
+  <li><a href="#data-and-approach" id="toc-data-and-approach" class="nav-link" data-scroll-target="#data-and-approach">Data and approach</a></li>
+  <li><a href="#finding-1-inspection-outcomes-vary-across-neighborhoods" id="toc-finding-1-inspection-outcomes-vary-across-neighborhoods" class="nav-link" data-scroll-target="#finding-1-inspection-outcomes-vary-across-neighborhoods">Finding 1: Inspection outcomes vary across neighborhoods</a></li>
+  <li><a href="#finding-2-neighborhood-income-has-a-small-association-with-inspection-scores" id="toc-finding-2-neighborhood-income-has-a-small-association-with-inspection-scores" class="nav-link" data-scroll-target="#finding-2-neighborhood-income-has-a-small-association-with-inspection-scores">Finding 2: Neighborhood income has a small association with inspection scores</a></li>
+  <li><a href="#finding-3-what-repeated-observations-tell-us-and-what-they-do-not" id="toc-finding-3-what-repeated-observations-tell-us-and-what-they-do-not" class="nav-link" data-scroll-target="#finding-3-what-repeated-observations-tell-us-and-what-they-do-not">Finding 3: What repeated observations tell us — and what they do not</a></li>
+  <li><a href="#how-the-findings-relate-to-prior-research" id="toc-how-the-findings-relate-to-prior-research" class="nav-link" data-scroll-target="#how-the-findings-relate-to-prior-research">How the findings relate to prior research</a></li>
+  <li><a href="#limitations-and-next-steps" id="toc-limitations-and-next-steps" class="nav-link" data-scroll-target="#limitations-and-next-steps">Limitations and next steps</a></li>
+  <li><a href="#conclusion" id="toc-conclusion" class="nav-link" data-scroll-target="#conclusion">Conclusion</a></li>
+  <li><a href="#project-materials-and-references" id="toc-project-materials-and-references" class="nav-link" data-scroll-target="#project-materials-and-references">Project materials and references</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Neighborhood Socioeconomic Context and Restaurant Inspection Outcomes in New York City</h1>
+<p class="subtitle lead">A study of inspection scores, critical violations, and neighborhood differences</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Mariam Ibrahim </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 17, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="introduction-why-restaurant-inspections-matter" class="level2">
+<h2 class="anchored" data-anchor-id="introduction-why-restaurant-inspections-matter">Introduction: Why restaurant inspections matter</h2>
+<p>New York City restaurant inspections assess food handling, temperature control, hygiene, equipment maintenance, and pest prevention. Public results help customers make informed decisions and help the city identify establishments that may need attention.</p>
+<p>Inspection outcomes may also reflect the neighborhoods where restaurants operate. Neighborhoods differ in income and other social and economic conditions. This raises an important public-health question: <strong>How is neighborhood socioeconomic context associated with restaurant inspection outcomes in NYC?</strong></p>
+<p>This question is important because food safety is a public-health concern across the entire city. If inspection outcomes vary systematically across neighborhoods, understanding those patterns may help researchers and public agencies identify where additional support, education, or inspection resources could be useful. At the same time, neighborhood-level relationships must be interpreted carefully. A restaurant’s location does not establish the quality of its management, and an association between neighborhood income and inspection scores does not prove that income causes food-safety problems.</p>
+<p>I approached the overarching question through three supporting questions:</p>
+<ol type="1">
+<li>Do serious food-safety violation rates differ across NYC neighborhoods?</li>
+<li>Is neighborhood median income associated with serious violations after accounting for cuisine type, borough, and inspection year?</li>
+<li>For repeatedly inspected restaurants, do outcomes improve or worsen over time, and does this vary by neighborhood socioeconomic context?</li>
+</ol>
+<p>The analyses examine geographic variation, income and inspection scores, and whether the income relationship remains when each restaurant is counted once.</p>
+</section>
+<section id="data-and-approach" class="level2">
+<h2 class="anchored" data-anchor-id="data-and-approach">Data and approach</h2>
+<p>The primary source was the New York City Department of Health and Mental Hygiene’s restaurant inspection results. The dataset includes restaurant identifiers, borough, cuisine description, inspection dates, inspection type, violation information, inspection scores, grades, and geographic fields such as census tract, community board, and neighborhood tabulation area (NTA). These fields make it possible to examine inspection outcomes at more than one geographic level.</p>
+<p>I combined restaurant inspection information with neighborhood median household income estimates associated with census tracts. Median household income is used as an indicator of neighborhood socioeconomic context. It is not a complete measure of neighborhood resources or residents’ economic circumstances, but it provides a consistent way to compare areas.</p>
+<p>The analysis used several complementary approaches. First, I summarized inspection scores and compared the frequency of critical violations across community districts and neighborhood areas. Second, I used regression models to examine the relationship between median household income and inspection scores while accounting for borough. Third, I compared an inspection-level analysis with a restaurant-level analysis in which multiple inspections for the same restaurant were summarized. This final comparison helps assess whether the income relationship is driven only by restaurants that appear repeatedly in the inspection records.</p>
+<p>The main inspection-level income model included 71,339 observations. The restaurant-level dataset included 19,202 restaurants. A separate inspection-cycle analysis used 56,984 observations. These sample sizes differ because each analysis uses a different unit of observation and data preparation. They should not be treated as interchangeable.</p>
+<p>In NYC’s scoring system, <strong>lower inspection scores indicate better results</strong>. Violations receive points based on seriousness; scores from 0 to 13 earn an A, 14 to 27 a B, and 28 or higher a C. Thus, a negative income coefficient indicates slightly better scores in higher-income neighborhoods.</p>
+</section>
+<section id="finding-1-inspection-outcomes-vary-across-neighborhoods" class="level2">
+<h2 class="anchored" data-anchor-id="finding-1-inspection-outcomes-vary-across-neighborhoods">Finding 1: Inspection outcomes vary across neighborhoods</h2>
+<p>The distribution of inspection scores provides a first look at the data. Of the 71,339 observations in the main analysis, 23,031 had scores from 0 to 10 and another 25,667 had scores from 11 to 20. Together, these two groups account for most observations. There were 12,045 scores from 21 to 30, 5,337 from 31 to 40, and 5,259 scores of 41 or higher.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/score_distribution.png" class="img-fluid figure-img"></p>
+<figcaption>Distribution of restaurant inspection scores</figcaption>
+</figure>
+</div>
+<p><em>Figure 1. Inspection score distribution in the analysis dataset. Lower scores represent better inspection outcomes.</em></p>
+<p>Critical-violation rates also varied across the city. Community district 205 had the highest rate in the district summary (86.2%), while district 313 had the lowest (70.4%). At the NTA level, SI28 had a rate of 89.6% based on 154 inspections. MN99 had a rate of 51.6%, but this was based on only 31 inspections. Small samples can produce unstable rates, so these figures are not definitive neighborhood safety rankings.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/district_critical_rates.png" class="img-fluid figure-img"></p>
+<figcaption>Critical violation rates in selected community districts</figcaption>
+</figure>
+</div>
+<p><em>Figure 2. Ten community districts with the highest and ten with the lowest observed critical-violation rates in the district summary. Rates are descriptive and may be affected by the number and type of inspections.</em></p>
+<p>A borough analysis also found statistically significant differences in inspection scores across the five boroughs. The analysis of variance produced an F-statistic of 72.42, with a p-value below 0.001. This indicates that the average scores were not all the same across boroughs. It does not show that every borough differs from every other borough; pairwise comparisons would be needed to establish which specific boroughs differ.</p>
+<p>Together, these results answer the first supporting question in part: recorded critical-violation rates and inspection scores vary across geographic areas. However, the descriptive comparisons do not adjust for restaurant characteristics, inspection timing, or the number of observations in each area. Neighborhood differences should therefore be understood as patterns in the available inspection records, not as proof that one neighborhood’s restaurants are inherently safer or less safe.</p>
+</section>
+<section id="finding-2-neighborhood-income-has-a-small-association-with-inspection-scores" class="level2">
+<h2 class="anchored" data-anchor-id="finding-2-neighborhood-income-has-a-small-association-with-inspection-scores">Finding 2: Neighborhood income has a small association with inspection scores</h2>
+<p>The main regression model related neighborhood median household income to inspection scores while accounting for borough. Income was measured in $10,000 units.</p>
+<p>The estimated income coefficient was -0.141. In practical terms, a $10,000 increase in neighborhood median household income was associated with an inspection score approximately 0.14 points lower, on average, holding borough constant. Since lower scores indicate better inspection outcomes, the direction of the association suggests slightly better scores in higher-income neighborhoods.</p>
+<p>The relationship was statistically significant, with a p-value below 0.001. But statistical significance does not necessarily mean that the relationship is large or practically important. The model’s R-squared was approximately 0.006, meaning that income and borough together explained about 0.6% of the variation in inspection scores in this dataset. Most of the differences in scores were not explained by these variables.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/income_inspection_relationship.png" class="img-fluid figure-img"></p>
+<figcaption>Neighborhood income and average restaurant inspection score</figcaption>
+</figure>
+</div>
+<p><em>Figure 3. Each point represents one restaurant. The fitted line summarizes the overall linear relationship between neighborhood median income and average restaurant inspection score.</em></p>
+<p>When each restaurant was counted once, the 19,202-restaurant model estimated an income coefficient of -0.088: a $10,000 income increase was associated with an average score about 0.09 points lower, controlling for borough (p &lt; 0.001). The model explained 1.0% of score variation. The direction remained similar to the inspection-level result, suggesting that the association is not solely driven by restaurants appearing repeatedly. The effect remained small.</p>
+<p>The borough interaction analysis tested whether the income-score relationship differed by borough. In the inspection-cycle model, the Queens interaction was statistically significant, while the other borough interactions were not. In the restaurant-level interaction model, the Queens interaction was close to, but did not meet, the conventional 0.05 threshold (p = 0.055). This is limited evidence of borough variation, not proof that slopes differ in every borough.</p>
+<p>This answers the second supporting question only partially. The completed main models account for borough, but the reported final models do not jointly adjust for cuisine type and inspection year as specified in the original question. The findings should therefore be described as an association after accounting for borough, not as an association independent of all restaurant and inspection characteristics.</p>
+</section>
+<section id="finding-3-what-repeated-observations-tell-us-and-what-they-do-not" class="level2">
+<h2 class="anchored" data-anchor-id="finding-3-what-repeated-observations-tell-us-and-what-they-do-not">Finding 3: What repeated observations tell us — and what they do not</h2>
+<p>Restaurants can appear more than once in inspection records. Treating every inspection as a separate observation gives greater weight to restaurants inspected multiple times. Summarizing the data so that each restaurant appears once changes the question: instead of describing the relationship across inspection events, it describes the relationship across restaurants’ average scores.</p>
+<p>The comparison was informative. The inspection-level model using 56,984 observations estimated an income coefficient of -0.104 and explained 0.55% of score variation. The restaurant-level model using 19,202 observations estimated an income coefficient of -0.088 and explained 1.01% of score variation. Both income coefficients were statistically significant at p &lt; 0.001.</p>
+<p>This comparison supports the conclusion that the small negative association between neighborhood income and inspection score persists under a different unit of analysis. It is a robustness check, not a direct test of whether individual restaurants improve or worsen over time.</p>
+<p>The third original supporting question asked whether repeated-inspection outcomes change over time and whether those changes vary with neighborhood socioeconomic context. The completed comparison does not establish that pattern. To answer it directly, a future analysis would need to follow the same restaurants across dated inspection events, define a consistent inspection sequence or time interval, and model within-restaurant changes. It would also need to test whether those changes differ by neighborhood income. The current results should not be interpreted as evidence that restaurants improved or worsened over time.</p>
+</section>
+<section id="how-the-findings-relate-to-prior-research" class="level2">
+<h2 class="anchored" data-anchor-id="how-the-findings-relate-to-prior-research">How the findings relate to prior research</h2>
+<p>Previous research has examined how neighborhood characteristics and inspection practices relate to restaurant food-safety outcomes. Leinwand, Glanz, Keenan, and Branas (2017) studied restaurant inspections in Philadelphia and considered neighborhood sociodemographic characteristics, restaurant type, inspection frequency, and different categories of violations. Their findings showed that associations could differ depending on restaurant type and the kind of violation being examined. This is relevant to the NYC analysis because it cautions against treating all violations or all restaurants as identical.</p>
+<p>Medu and colleagues (2017), in the RestoFreq study, compared annual inspections with twice-yearly inspections among higher-risk restaurants in Saskatoon. They found improvements over time in both groups, but no statistically significant difference between the two inspection-frequency approaches. This research highlights why inspection timing and repeated observations matter when interpreting inspection data. More frequent inspections do not automatically translate into better outcomes.</p>
+<p>The NYC analysis adds a city-specific perspective by linking restaurant inspection outcomes with neighborhood median household income and comparing results across geographic areas. Its results are consistent with the broader idea that neighborhood context may be related to food-safety patterns, while also showing that the income association with inspection scores is modest. Because the studies use different cities, data, outcome definitions, and methods, their numerical results should not be compared as though they measured exactly the same thing.</p>
+</section>
+<section id="limitations-and-next-steps" class="level2">
+<h2 class="anchored" data-anchor-id="limitations-and-next-steps">Limitations and next steps</h2>
+<p>Several limitations shape the conclusions. The analysis is observational and identifies associations, not causal effects. Neighborhood median income is an area-level measure assigned through geographic matching; it does not represent the income of restaurant owners, employees, or customers, and it cannot capture every dimension of neighborhood socioeconomic context.</p>
+<p>The models explain only a small share of score variation. Other relevant factors may include restaurant size, management and staffing practices, cuisine, chain status, inspection type, and time since the previous inspection. Geographic rates are also affected by the number of inspections in each area, and small samples may be unstable. Finally, the completed models did not fully adjust for cuisine type and inspection year or estimate within-restaurant changes over time.</p>
+<p>Future work should include cuisine, inspection year, inspection type, and restaurant characteristics in the same model. A longitudinal analysis could follow each restaurant across inspections to estimate within-restaurant changes over time and test whether those changes vary by neighborhood income. Geographic estimates should include uncertainty intervals and minimum sample-size rules. Additional measures, such as poverty, unemployment, and housing conditions, could also provide a broader view than median income alone.</p>
+</section>
+<section id="conclusion" class="level2">
+<h2 class="anchored" data-anchor-id="conclusion">Conclusion</h2>
+<p>The analysis found geographic variation in critical-violation rates and inspection scores, along with a statistically significant negative association between neighborhood median income and inspection scores after accounting for borough. The association remained when each restaurant was counted once.</p>
+<p>However, the estimated score difference for a $10,000 increase in median income was less than two-tenths of a point, and the models explained only 0.5% to 1% of score variation. Neighborhood income is associated with inspection outcomes in this analysis, but it is not a strong standalone explanation. These findings do not establish that income causes inspection differences or that restaurants in lower-income neighborhoods are less safe. A fuller explanation requires restaurant characteristics, inspection timing, and longitudinal analysis.</p>
+</section>
+<section id="project-materials-and-references" class="level2">
+<h2 class="anchored" data-anchor-id="project-materials-and-references">Project materials and references</h2>
+<p><strong>Related project report:</strong> https://docs.google.com/presentation/d/1dnHvBhObiLPJi0GjEoL7JEOirkQEii2WEEExqXcUf2s/edit?usp=sharing</p>
+<p><strong>Data and background</strong></p>
+<ul>
+<li><a href="https://www.nyc.gov/site/doh/services/restaurant-grades.page">NYC Department of Health: Food Establishment Inspections</a></li>
+<li><a href="https://www.nyc.gov/site/doh/business/food-operators/letter-grading-for-restaurants.page">NYC Department of Health: Letter Grading for Restaurants</a></li>
+</ul>
+<p><strong>Research literature</strong></p>
+<ul>
+<li>Leinwand, S. E., Glanz, K., Keenan, B. T., &amp; Branas, C. C. (2017). “Inspection Frequency, Sociodemographic Factors, and Food Safety Violations in Chain and Nonchain Restaurants, Philadelphia, Pennsylvania, 2013–2014.” <em>Public Health Reports</em>, 132(2), 180–187. <a href="https://doi.org/10.1177/0033354916687741">https://doi.org/10.1177/0033354916687741</a></li>
+<li>Medu, O., Turner, H., Cushon, J. A., Melis, D., Rea, L., Abdellatif, T., Neudorf, C. O., &amp; Schwandt, M. (2017). “Restaurant Inspection Frequency: The RestoFreq Study.” <em>Canadian Journal of Public Health</em>, 107(6), e533–e537. <a href="https://doi.org/10.17269/cjph.107.5399">https://doi.org/10.17269/cjph.107.5399</a></li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/mariamtibrahim-cpu\.github\.io\/STA9750-2026-FALL\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
